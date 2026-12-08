@@ -2992,8 +2992,8 @@ export async function handleRequest(req: http.IncomingMessage, res: http.ServerR
           stockDaysRemaining,
           lowStock,
         },
-        items: items.slice(0, 100),
-        assets: assets.slice(0, 100),
+        items,
+        assets,
       });
     }
 
