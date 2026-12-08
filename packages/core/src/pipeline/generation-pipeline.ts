@@ -77,8 +77,8 @@ export function resolveEffectiveModel(
   // Text generation:
   if (kind === 'gemini_native' || kind === 'gemini' || name.includes('gemini')) return 'gemini-3.5-flash-lite';
   if (name.includes('groq')) return 'openai/gpt-oss-120b';
-  if (name.includes('openrouter')) return 'nvidia/nemotron-3-nano-30b-a3b:free';
-  if (name.includes('nvidia')) return 'meta/llama-3.3-70b-instruct';
+  if (name.includes('openrouter')) return 'nvidia/nemotron-3.5-lightning:free';
+  if (name.includes('nvidia')) return 'mistralai/mistral-large-4-1t-a52b';
   if (kind === 'cloudflare_workers_ai' || name.includes('cloudflare')) return '@cf/meta/llama-3.1-8b-instruct';
   if (name.includes('zenmux')) return 'google/gemini-2.5-flash-free';
   if (name.includes('deepseek')) return 'deepseek-chat';

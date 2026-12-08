@@ -402,6 +402,12 @@ export const VALID_DASHBOARD_ROUTES: Record<string, DashboardRouteMeta> = {
     heading: 'Content Profiles & Prompt Studio',
     desc: 'Customize brand voice, system prompts, research feeds, and viral angles per niche',
   },
+  '/library': {
+    tabId: 'library',
+    title: 'Content Library',
+    heading: 'Content Library & Asset Matcher',
+    desc: 'Manage Excel spreadsheets, Google Drive image sync, and content-to-image matching',
+  },
   '/review': {
     tabId: 'review',
     title: 'Review Inbox',
@@ -451,6 +457,7 @@ export const TAB_TO_ROUTE: Record<string, string> = {
   accounts: '/accounts',
   pages: '/pages',
   'page-prompts': '/prompts',
+  library: '/library',
   review: '/review',
   calendar: '/calendar',
   analytics: '/analytics',

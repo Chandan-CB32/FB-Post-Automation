@@ -207,7 +207,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     name: 'NVIDIA NIM',
     kind: 'openai_compatible_chat',
     baseUrl: 'https://integrate.api.nvidia.com/v1',
-    defaultTextModel: 'meta/llama-3.3-70b-instruct',
+    defaultTextModel: 'mistralai/mistral-large-4-1t-a52b',
     rpmLimit: 20,
     rpdLimit: 1000,
     concurrencyLimit: 2,

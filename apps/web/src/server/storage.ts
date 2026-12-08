@@ -2166,15 +2166,19 @@ export class SystemStore {
 
     const { data, error } = await this.getClient()
       .from('posts')
-      .select('*')
-      .order('scheduled_for', { ascending: true });
+      .select('id, page_id, fb_account_id, status, review_state, review_note, title, topic_title, headline, caption, caption_word_count, first_comment, hashtags, scheduled_for, created_at, qa_score, qa_result, category, topic_key, image_prompt, image_provider_used, source_line, sensitive_flags, image_phash, content_hash, fb_post_id, fb_permalink, published_at, analytics')
+      .order('scheduled_for', { ascending: false })
+      .limit(200);
 
     if (error) {
       console.error('[SystemStore] Error fetching posts:', error.message);
       return [];
     }
 
-    const posts = (data || []).map((row) => ({
+    const posts = (data || [])
+      .slice()
+      .sort((a, b) => new Date(a.scheduled_for).getTime() - new Date(b.scheduled_for).getTime())
+      .map((row) => ({
       id: row.id,
       page_id: row.page_id,
       fb_account_id: row.fb_account_id,
@@ -2194,8 +2198,8 @@ export class SystemStore {
       category: row.category || row.topic_key || 'General',
       image_prompt: row.image_prompt || null,
       image_provider_used: row.image_provider_used || null,
-      raw_image_path: row.raw_image_path || null,
-      composed_image_path: row.composed_image_path || null,
+      raw_image_path: (row as any).raw_image_path || undefined,
+      composed_image_path: (row as any).composed_image_path || undefined,
       source_line: row.source_line || null,
       sensitive_flags: Array.isArray(row.sensitive_flags) ? row.sensitive_flags : [],
       image_phash: row.image_phash,
