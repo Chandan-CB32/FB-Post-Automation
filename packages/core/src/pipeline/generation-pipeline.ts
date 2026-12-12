@@ -78,7 +78,7 @@ export function resolveEffectiveModel(
   if (kind === 'gemini_native' || kind === 'gemini' || name.includes('gemini')) return 'gemini-3.5-flash-lite';
   if (name.includes('groq')) return 'openai/gpt-oss-120b';
   if (name.includes('openrouter')) return 'nvidia/nemotron-3.5-lightning:free';
-  if (name.includes('nvidia')) return 'mistralai/mistral-large-4-1t-a52b';
+  if (name.includes('nvidia')) return 'nvidia/nemotron-3.5-lightning-30b-a3b';
   if (kind === 'cloudflare_workers_ai' || name.includes('cloudflare')) return '@cf/meta/llama-3.1-8b-instruct';
   if (name.includes('zenmux')) return 'google/gemini-2.5-flash-free';
   if (name.includes('deepseek')) return 'deepseek-chat';
@@ -1231,6 +1231,7 @@ FORMAT INSTRUCTIONS:
   let emergencyReformatNeeded = false;
 
   const s3Start = Date.now();
+  const failedProvidersInRun = new Set<string>();
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     const attemptStart = Date.now();
@@ -1254,6 +1255,7 @@ FORMAT INSTRUCTIONS:
 
       for (const candidate of candidateList) {
         if (!candidate.apiKey) continue;
+        if (failedProvidersInRun.has(candidate.id)) continue;
         try {
           const kind = (
             candidate.kind ||
@@ -1271,7 +1273,7 @@ FORMAT INSTRUCTIONS:
               baseUrl: candidate.base_url,
               temperature: 0.7,
               maxTokens: generationMaxTokens,
-              timeoutMs: 40000,
+              timeoutMs: 20000,
             });
             if (res.text && res.text.trim()) {
               draft = res.text.trim();
@@ -1303,7 +1305,7 @@ FORMAT INSTRUCTIONS:
               extraBody: { accountId },
               temperature: 0.7,
               maxTokens: generationMaxTokens,
-              timeoutMs: 40000,
+              timeoutMs: 20000,
             });
             if (res.text && res.text.trim()) {
               draft = res.text.trim();
@@ -1319,20 +1321,42 @@ FORMAT INSTRUCTIONS:
           } else {
             // OpenAIChatAdapter: Groq, OpenRouter, NVIDIA NIM, Hugging Face
             const adapter = new OpenAIChatAdapter();
-            const res = await adapter.generateText({
-              prompt: promptForAttempt,
-              apiKey: candidate.apiKey,
-              model: effectiveTextModel,
-              baseUrl: candidate.base_url,
-              temperature: 0.7,
-              maxTokens: generationMaxTokens,
-              timeoutMs: 40000,
-            });
-            if (res.text && res.text.trim()) {
-              draft = res.text.trim();
+            const isGroq = (candidate.name || "").toLowerCase().includes("groq");
+            const modelsToTry = isGroq
+              ? Array.from(new Set([effectiveTextModel, "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]))
+              : [effectiveTextModel];
+
+            let chatRes: any = null;
+            let lastChatErr: any = null;
+            for (const mTry of modelsToTry) {
+              try {
+                chatRes = await adapter.generateText({
+                  prompt: promptForAttempt,
+                  apiKey: candidate.apiKey,
+                  model: mTry,
+                  baseUrl: candidate.base_url,
+                  temperature: 0.7,
+                  maxTokens: generationMaxTokens,
+                  timeoutMs: 20000,
+                });
+                if (chatRes?.text?.trim()) {
+                  modelName = chatRes.modelUsed || mTry;
+                  break;
+                }
+              } catch (mErr: any) {
+                lastChatErr = mErr;
+                const msg = String(mErr?.message || "").toLowerCase();
+                if (!isGroq || (!msg.includes("rate limit") && !msg.includes("429") && !msg.includes("tpd"))) {
+                  throw mErr;
+                }
+              }
+            }
+            if (!chatRes?.text?.trim() && lastChatErr) {
+              throw lastChatErr;
+            }
+            if (chatRes?.text && chatRes.text.trim()) {
+              draft = chatRes.text.trim();
               provName = candidate.name;
-              modelName =
-                res.modelUsed || effectiveTextModel;
               successfulTextProviderId = candidate.id;
               successfulTextProviderName = candidate.name;
               successfulTextModel = modelName;
@@ -1340,9 +1364,22 @@ FORMAT INSTRUCTIONS:
             }
           }
         } catch (provErr: any) {
+          const errMsg = String(provErr?.message || provErr || "");
+          const errLower = errMsg.toLowerCase();
+          if (
+            errLower.includes("not available on the free tier") ||
+            errLower.includes("403") ||
+            errLower.includes("401") ||
+            errLower.includes("404") ||
+            errLower.includes("410") ||
+            errLower.includes("free-models-per-day") ||
+            errLower.includes("end of life")
+          ) {
+            failedProvidersInRun.add(candidate.id);
+          }
           console.warn(
             `[Pipeline Stage 3] Priority #${candidate.priority} Provider '${candidate.name}' failed:`,
-            provErr?.message || provErr,
+            errMsg,
           );
         }
       }

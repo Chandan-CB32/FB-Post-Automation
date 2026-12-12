@@ -18,7 +18,7 @@ describe('Free Models Catalog & Auto Resolution', () => {
     expect(resolveEffectiveModel({ name: 'OpenRouter', adapter_kind: 'openai_compatible_chat', model_name: 'auto' }, 'text')).toBe('nvidia/nemotron-3.5-lightning:free');
 
     // NVIDIA NIM
-    expect(resolveEffectiveModel({ name: 'NVIDIA NIM', adapter_kind: 'openai_compatible_chat', model_name: 'auto' }, 'text')).toBe('mistralai/mistral-large-4-1t-a52b');
+    expect(resolveEffectiveModel({ name: 'NVIDIA NIM', adapter_kind: 'openai_compatible_chat', model_name: 'auto' }, 'text')).toBe('nvidia/nemotron-3.5-lightning-30b-a3b');
 
     // Cloudflare Workers AI text
     expect(resolveEffectiveModel({ name: 'Cloudflare Workers AI', adapter_kind: 'cloudflare_workers_ai', model_name: 'auto' }, 'text')).toBe('@cf/meta/llama-3.1-8b-instruct');

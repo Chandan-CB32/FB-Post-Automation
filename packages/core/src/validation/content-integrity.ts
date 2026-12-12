@@ -56,7 +56,8 @@ const SCIENTIFIC_SPELL_MAP: Record<string, string> = {
   ELECTROCORTIOGRAPHY: 'ELECTROCORTICOGRAPHY',
   PERIDOTIE: 'PERIDOTITE',
   PHOTOSYTHESIS: 'PHOTOSYNTHESIS',
-  MITOCHONDRIA: 'MITOCHONDRIA',
+  MITOCONDRIA: 'MITOCHONDRIA',
+  MITOCHONDIRA: 'MITOCHONDRIA',
 };
 
 // Disallowed filler and overclaiming phrases
@@ -235,15 +236,15 @@ export function checkScientificSpelling(headline: string, caption: string): Inte
 
   for (const w of words) {
     const upper = w.toUpperCase();
-    if (SCIENTIFIC_SPELL_MAP[upper]) {
-      const correct = SCIENTIFIC_SPELL_MAP[upper];
+    const mapped = SCIENTIFIC_SPELL_MAP[upper];
+    if (mapped && mapped.toUpperCase() !== upper) {
       violations.push({
         code: 'SPELLING_TYPO',
-        message: `Spelling typo detected: Found '${w}', expected '${correct}'.`,
+        message: `Spelling typo detected: Found '${w}', expected '${mapped}'.`,
         severity: 'error',
         offendingText: w,
-        expectedValue: correct,
-        remediation: `Replace '${w}' with correctly spelled term '${correct}'.`,
+        expectedValue: mapped,
+        remediation: `Replace '${w}' with correctly spelled term '${mapped}'.`,
       });
     }
   }
