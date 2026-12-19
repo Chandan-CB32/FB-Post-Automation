@@ -68,7 +68,7 @@ export function getDashboardOverviewMetrics(data: {
     planned: posts.filter((p) => p.status === 'planned').length,
     ready: posts.filter((p) => p.status === 'ready').length,
     pendingReview: posts.filter((p) => p.status === 'pending_review' || p.review_state === 'pending').length,
-    scheduled: posts.filter((p) => p.status === 'scheduled_on_fb').length,
+    scheduled: posts.filter((p) => p.status === 'scheduled_on_fb' || p.status === 'scheduled').length,
     published: posts.filter((p) => p.status === 'published').length,
     failed: posts.filter((p) => p.status === 'failed').length,
   };

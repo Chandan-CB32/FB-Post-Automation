@@ -48,7 +48,16 @@ describe('Autonomous Worker Cycle & 30-Minute Pre-Generation Window', () => {
                   })),
                 })),
                 lte: vi.fn(() => ({
-                  limit: vi.fn(async () => ({ data: [], error: null })),
+                  limit: vi.fn(async () => ({
+                    data: mockPosts
+                      .filter((mp) => mp.status === 'scheduled')
+                      .map((mp, idx) => ({
+                        id: `mock-post-${idx + 1}`,
+                        ...mp,
+                        pages: mockPages[0],
+                      })),
+                    error: null,
+                  })),
                 })),
                 gte: vi.fn(() => ({
                   lte: vi.fn(() => ({
@@ -111,15 +120,14 @@ describe('Autonomous Worker Cycle & 30-Minute Pre-Generation Window', () => {
     };
 
     vi.spyOn(dbModule, 'getSupabaseClient').mockReturnValue(mockSupabase);
-    vi.spyOn(FacebookPublisher.prototype, 'publishFeedPost').mockResolvedValue({
+    const publishSpy = vi.spyOn(FacebookPublisher.prototype, 'publishFeedPost').mockResolvedValue({
       postId: 'fb_post_mock_123',
       photoId: 'fb_photo_mock_456',
-      scheduledPublishTime: 1794402000,
-      isScheduled: true,
+      isScheduled: false,
       permalinkUrl: 'https://facebook.com/123/posts/123',
     });
 
-    // Run cycle with slot 30 minutes in the future
+    // Run cycle with slot 30 minutes in the future: should pre-generate & queue in Supabase WITHOUT scheduling on FB
     const now = new Date('2026-11-11T12:30:00Z'); // 30 minutes before 13:00 UTC (8:00 AM EST)
     const result = await runAutonomousCycle({
       now,
@@ -130,6 +138,21 @@ describe('Autonomous Worker Cycle & 30-Minute Pre-Generation Window', () => {
     expect(result.errors).toEqual([]);
     expect(result.generatedPosts.length).toBeGreaterThanOrEqual(1);
     expect(result.generatedPosts[0].pageName).toBe('Beyond the Known');
+    expect(result.generatedPosts[0].status).toBe('scheduled');
+    expect(publishSpy).not.toHaveBeenCalled();
+
+    // Run cycle AT the exact slot time: should publish LIVE (published: true, NO scheduledPublishTime)
+    const atSlotNow = new Date('2026-11-11T13:00:00Z');
+    const liveResult = await runAutonomousCycle({
+      now: atSlotNow,
+    });
+    expect(liveResult.executed).toBe(true);
+    expect(liveResult.errors).toEqual([]);
+    expect(publishSpy).toHaveBeenCalled();
+    const callArgs = publishSpy.mock.calls[0][2];
+    expect(callArgs.published).toBe(true);
+    expect(callArgs.scheduledPublishTime).toBeUndefined();
+    expect(callArgs.photo).toBeDefined();
   });
 });
 

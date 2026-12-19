@@ -5949,7 +5949,7 @@ async function generateDashboardHtml(
         </div>
         <div class="card">
           <div class="card-title">Scheduled & Live</div>
-          <div class="card-val" style="color: #a78bfa;">${posts.filter((p) => p.status === 'scheduled_on_fb' || p.status === 'published').length}</div>
+          <div class="card-val" style="color: #a78bfa;">${posts.filter((p) => p.status === 'scheduled_on_fb' || p.status === 'scheduled' || p.status === 'published').length}</div>
           <div class="card-meta">Active autonomous pipeline</div>
         </div>
       </div>
@@ -6987,11 +6987,13 @@ async function generateDashboardHtml(
                     const locTime = `${istHour % 12 || 12}:${istMin.toString().padStart(2, '0')} ${istHour >= 12 ? 'PM' : 'AM'}`;
 
                     const isPub = p.status === 'published';
-                    const isSched = p.status === 'scheduled_on_fb';
+                    const isSchedFb = p.status === 'scheduled_on_fb';
+                    const isQueuedLive = p.status === 'scheduled';
+                    const isSched = isSchedFb || isQueuedLive;
                     const bg = isPub ? '#064e3b' : isSched ? '#1e3a8a' : '#78350f';
                     const borderC = isPub ? '#059669' : isSched ? '#2563eb' : '#d97706';
                     const textC = isPub ? '#34d399' : isSched ? '#93c5fd' : '#f59e0b';
-                    const badgeLabel = isPub ? 'PUBLISHED' : isSched ? 'ON FB' : 'REVIEW';
+                    const badgeLabel = isPub ? 'PUBLISHED' : isSchedFb ? 'ON FB' : isQueuedLive ? 'READY LIVE' : 'REVIEW';
 
                     dayCards.push({
                       totalMinutes: pTotalMin,

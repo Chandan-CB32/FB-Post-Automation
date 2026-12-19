@@ -4654,6 +4654,10 @@
         statusBadge.style.background = '#1e3a8a';
         statusBadge.style.color = '#60a5fa';
         statusBadge.textContent = '● SCHEDULED ON FACEBOOK';
+      } else if (post.status === 'scheduled') {
+        statusBadge.style.background = '#1e3a8a';
+        statusBadge.style.color = '#60a5fa';
+        statusBadge.textContent = '● READY FOR LIVE POST';
       } else if (post.status === 'pending_review') {
         statusBadge.style.background = '#78350f';
         statusBadge.style.color = '#f59e0b';

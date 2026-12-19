@@ -114,14 +114,15 @@ export async function runAutonomousCycle(
   }
 
   // =========================================================================
-  // STEP 2: Publish Due Posts stored with status 'scheduled' in Supabase
+  // STEP 2: Publish Due Pre-Generated Posts LIVE (no FB scheduling)
   // =========================================================================
   try {
+    const dueCutoff = new Date(now.getTime() + 2 * 60000).toISOString();
     const { data: duePosts, error: dueErr } = await supabase
       .from('posts')
-      .select('id, page_id, title, caption, scheduled_for, pages(fb_page_id, fb_page_token, token_status, active)')
+      .select('id, page_id, title, caption, scheduled_for, composed_image_path, raw_image_path, pages(fb_page_id, fb_page_token, token_status, active)')
       .eq('status', 'scheduled')
-      .lte('scheduled_for', now.toISOString())
+      .lte('scheduled_for', dueCutoff)
       .limit(20);
 
     if (!dueErr && duePosts && duePosts.length > 0) {
@@ -137,12 +138,39 @@ export async function runAutonomousCycle(
         }
 
         try {
-          const rawToken = decryptPageToken(pageData.fb_page_token);
+          let rawToken = pageData.fb_page_token;
+          if (rawToken && rawToken.includes(':') && rawToken.split(':').length === 3) {
+            rawToken = decryptPageToken(rawToken);
+          }
+          const imagePath = (dp as any).composed_image_path || (dp as any).raw_image_path || '';
+          let photoInput: PhotoInput | undefined;
+          if (typeof imagePath === 'string' && imagePath.startsWith('data:image/')) {
+            const commaIdx = imagePath.indexOf(',');
+            if (commaIdx > 0) {
+              photoInput = {
+                buffer: Buffer.from(imagePath.slice(commaIdx + 1), 'base64'),
+                filename: 'live_post.jpg',
+              };
+            }
+          } else if (typeof imagePath === 'string' && (imagePath.startsWith('http://') || imagePath.startsWith('https://'))) {
+            photoInput = { url: imagePath, filename: 'live_post.jpg' };
+          }
+
+          if (!photoInput) {
+            console.warn(`[Autonomous Worker] Due post ${dp.id} ('${dp.title}') is missing image data. Moving to pending_review to prevent text-only post.`);
+            await supabase
+              .from('posts')
+              .update({ status: 'pending_review', review_state: 'pending' })
+              .eq('id', dp.id);
+            continue;
+          }
+
           const pubRes = await publisher.publishFeedPost(
             pageData.fb_page_id,
             rawToken,
             {
               message: dp.caption,
+              photo: photoInput,
               published: true,
             }
           );
@@ -158,7 +186,7 @@ export async function runAutonomousCycle(
             .eq('id', dp.id);
 
           duePublishedCount++;
-          console.log(`[Autonomous Worker] Published due post '${dp.title}' to Facebook page ${pageData.fb_page_id}.`);
+          console.log(`[Autonomous Worker] Published due post '${dp.title}' LIVE to Facebook page ${pageData.fb_page_id}.`);
         } catch (postErr: any) {
           console.warn(`[Autonomous Worker] Failed publishing due post ${dp.id}:`, postErr?.message);
           errors.push(`Due post ${dp.id} publish error: ${postErr?.message}`);
@@ -523,8 +551,8 @@ export async function runAutonomousCycle(
             continue;
           }
 
-          // Stage 7: Publishing & Scheduling
-          let postStatus: 'scheduled_on_fb' | 'published' | 'pending_review' = 'scheduled_on_fb';
+          // Stage 7: Pre-Generation Queueing & Live-Only Publishing (NEVER schedule on Facebook)
+          let postStatus: 'scheduled' | 'published' | 'pending_review' = 'scheduled';
           let fbPostId: string | null = null;
           let fbPermalink: string | null = null;
           const contentHash = computePostContentHash(pipelineResult.caption);
@@ -540,7 +568,7 @@ export async function runAutonomousCycle(
           if (requiresReview) {
             postStatus = 'pending_review';
           } else {
-            // Attempt Facebook Publishing / Scheduling
+            // Prepare image buffer for either internal queue or immediate live publish
             try {
               const publisher = new FacebookPublisher();
               let rawToken = page.fb_page_token;
@@ -613,23 +641,27 @@ export async function runAutonomousCycle(
                 console.warn('[Autonomous Worker] Composed headline card missing: Refusing to publish uncomposed post to Facebook. Routing to Review Inbox.');
                 postStatus = 'pending_review';
                 errors.push('failed: composed card missing - Refusing to publish uncomposed post to Facebook.');
-              } else {
+              } else if (slot.getTime() <= now.getTime() + 2 * 60000) {
+                // Posting time has arrived: push directly for LIVE post on Facebook (published: true, NO scheduling)
                 const pubRes = await publisher.publishFeedPost(
                   page.fb_page_id,
                   rawToken,
                   {
                     message: pipelineResult.caption,
                     photo: photoInput,
-                    scheduledPublishTime: slot,
+                    published: true,
                   }
                 );
 
                 fbPostId = pubRes.postId;
                 fbPermalink = pubRes.permalinkUrl || null;
-                postStatus = pubRes.isScheduled ? 'scheduled_on_fb' : 'published';
+                postStatus = 'published';
+              } else {
+                // Posting time is still in the future: store in internal Supabase queue ('scheduled') to be pushed LIVE at posting time
+                postStatus = 'scheduled';
               }
             } catch (fbPubErr: any) {
-              console.error(`[Autonomous Worker] Facebook schedule/publish error:`, fbPubErr?.message || fbPubErr);
+              console.error(`[Autonomous Worker] Facebook live publish error:`, fbPubErr?.message || fbPubErr);
               postStatus = 'pending_review';
               errors.push(`Facebook publish failed: ${fbPubErr?.message || fbPubErr}`);
             }
