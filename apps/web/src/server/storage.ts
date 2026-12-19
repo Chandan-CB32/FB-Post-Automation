@@ -175,7 +175,7 @@ export interface StoredPage {
   secondary_account_ids?: string[];
   profile_id?: string | null;
   publishing_mode: 'auto' | 'review' | 'hybrid';
-  content_source_mode?: 'full_ai' | 'excel_library' | 'hybrid';
+  content_source_mode?: 'full_ai' | 'excel_library' | 'excel_direct' | 'hybrid';
   hybrid_min_score: number;
   daily_cap: number;
   active: boolean;
@@ -978,7 +978,7 @@ export class SystemStore {
     min_words?: number | null;
     target_words?: number | null;
     max_words?: number | null;
-    content_source_mode?: 'full_ai' | 'excel_library' | 'hybrid';
+    content_source_mode?: 'full_ai' | 'excel_library' | 'excel_direct' | 'hybrid';
     connected_at?: string;
     last_synced_at?: string;
   }): Promise<StoredPage> {
@@ -1288,6 +1288,7 @@ export class SystemStore {
             updates.custom_niche ||
             updates.custom_niche_text ||
             updates.content_source_mode === 'excel_library' ||
+            updates.content_source_mode === 'excel_direct' ||
             updates.publishing_mode
           ) {
             console.warn(`[SystemStore] Profile ${updates.profile_id} not found. Gracefully resetting profile_id to null.`);

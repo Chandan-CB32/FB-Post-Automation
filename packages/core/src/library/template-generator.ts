@@ -10,6 +10,7 @@ export function generateLibraryTemplateBuffer(): Buffer {
     'Planned Date/Slot',
     'Category',
     'Content Idea',
+    'Caption',
     'Image Idea',
     'Image Prompt',
     'Image File Name',
@@ -26,6 +27,7 @@ export function generateLibraryTemplateBuffer(): Buffer {
       '2026-11-20 14:00',
       'Deep Sea & Biology',
       'Giant Squid Bioluminescent Hunting Tail',
+      'Deep in the midnight abyss, the giant squid uses a glowing green tail tip to lure prey.\n\n#DeepSea #MarineBiology #OceanMysteries #ScienceFacts #Nature',
       'Glowing green photophores on the tail tip of a giant squid in midnight abyss',
       'Hyper-detailed photorealistic giant squid deep ocean dark bioluminescent green tail glow',
       'giant_squid_bioluminescence.jpg',
@@ -40,6 +42,7 @@ export function generateLibraryTemplateBuffer(): Buffer {
       '2026-11-21 18:30',
       'Space & Astronomy',
       'Jupiter-sized gas giant surviving white dwarf orbit',
+      'Imagine a planet larger than Jupiter whipping around a dead white dwarf star every 34 hours.\n\n#Space #Astronomy #Exoplanets #Cosmos #Science',
       'Massive striped gas giant orbiting close to a blinding white dwarf star',
       'Cinematic deep space illustration of massive gas planet orbiting tiny white dwarf star',
       'gas_giant_white_dwarf.jpg',
@@ -54,6 +57,7 @@ export function generateLibraryTemplateBuffer(): Buffer {
       '2026-11-22 20:00',
       'Lost Mysteries',
       'The clockmaker who trapped time in a glass prism',
+      'In 1884, London watchmaker Silas Vance built a clock that never ticked forward.\n\nThis is a work of fiction.\n\n#Mystery #ShortStory #Fiction #Clockmaker #Time',
       'Victorian clockmaker in candlelight holding an iridescent glowing glass prism',
       'Atmospheric oil painting of Victorian watchmaker holding glowing glass prism with frozen light',
       'clockmaker_prism.jpg',
@@ -73,6 +77,7 @@ export function generateLibraryTemplateBuffer(): Buffer {
     { wch: 18 }, // Planned Date/Slot
     { wch: 22 }, // Category
     { wch: 35 }, // Content Idea
+    { wch: 55 }, // Caption
     { wch: 40 }, // Image Idea
     { wch: 40 }, // Image Prompt
     { wch: 30 }, // Image File Name
@@ -93,7 +98,8 @@ export function generateLibraryTemplateBuffer(): Buffer {
     ['Page', 'Target Facebook Page name. If left blank, the library defaults to the currently selected page.'],
     ['Planned Date/Slot', 'Scheduled slot in YYYY-MM-DD HH:mm or ISO format. When set, system maps post to this slot.'],
     ['Category', 'Content niche or category (e.g. Space & Astronomy, Deep Sea & Oceans, History). Used for variety balancing.'],
-    ['Content Idea', 'REQUIRED. The core topic, story synopsis, or news summary.'],
+    ['Content Idea', 'REQUIRED (or auto-filled from Caption). The core topic, story synopsis, or news summary.'],
+    ['Caption', 'Pre-written Facebook post caption (REQUIRED for Direct Excel + Drive mode; optional for AI modes).'],
     ['Image Idea', 'Description of what the visual depicts.'],
     ['Image Prompt', 'Prompt used for AI generation if no image is uploaded (or for reference).'],
     ['Image File Name', 'Exact filename of the image in your uploaded image library (e.g. giant_squid.jpg).'],

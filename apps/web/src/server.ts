@@ -1857,7 +1857,7 @@ export async function handleRequest(req: http.IncomingMessage, res: http.ServerR
       if (data.mode_chosen !== undefined) updates.mode_chosen = Boolean(data.mode_chosen);
 
       if (data.content_source_mode !== undefined) {
-        if (['full_ai', 'excel_library', 'hybrid'].includes(data.content_source_mode)) {
+        if (['full_ai', 'excel_library', 'excel_direct', 'hybrid'].includes(data.content_source_mode)) {
           updates.content_source_mode = data.content_source_mode;
           await store.addAuditLog({
             level: 'info',
@@ -3066,7 +3066,10 @@ export async function handleRequest(req: http.IncomingMessage, res: http.ServerR
             hidden_clue: r.hiddenClue,
             key_facts: r.keyFacts,
             source_links: r.sourceLinks,
-            custom_fields: r.customFields,
+            custom_fields: {
+              ...(r.customFields || {}),
+              ...(r.caption ? { caption: r.caption } : {}),
+            },
             status: 'pending',
           }));
 
@@ -3319,9 +3322,9 @@ export async function handleRequest(req: http.IncomingMessage, res: http.ServerR
       req.on('end', async () => {
         try {
           const { pageId, mode } = JSON.parse(body || '{}');
-          if (!pageId || !['full_ai', 'excel_library', 'hybrid'].includes(mode)) {
+          if (!pageId || !['full_ai', 'excel_library', 'excel_direct', 'hybrid'].includes(mode)) {
             return sendJson(
-              { error: 'Valid pageId and mode (full_ai, excel_library, hybrid) required' },
+              { error: 'Valid pageId and mode (full_ai, excel_library, excel_direct, hybrid) required' },
               400
             );
           }
@@ -3744,7 +3747,8 @@ export async function handleRequest(req: http.IncomingMessage, res: http.ServerR
           let libraryImageBuffer: Buffer | undefined;
           let libraryItemObj: any = null;
 
-          if (page.content_source_mode === 'excel_library' || (page as any).overrides?.content_source_mode === 'excel_library') {
+          const testSourceMode = page.content_source_mode || (page as any).overrides?.content_source_mode || 'full_ai';
+          if (testSourceMode === 'excel_library' || testSourceMode === 'excel_direct') {
             const items = await store.getLibraryItems(page.id);
             const matchedItems = items.filter((it: any) => (it.status === 'matched' || it.matched_asset_id) && it.status !== 'skipped');
             if (matchedItems.length === 0) {
@@ -3757,6 +3761,8 @@ export async function handleRequest(req: http.IncomingMessage, res: http.ServerR
             libraryItemObj = {
               id: item.id,
               contentIdea: item.content_idea,
+              caption: item.custom_fields?.caption || item.caption || undefined,
+              customFields: item.custom_fields || {},
               category: item.category,
               imageIdea: item.image_idea,
               imagePrompt: item.image_prompt,
@@ -7124,7 +7130,11 @@ async function generateDashboardHtml(
             </label>
             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
               <input type="radio" name="libPageSourceMode" value="excel_library" onchange="updatePageContentSourceMode(this.value)">
-              <span>📑 <strong>Excel + Image Library</strong> (Strictly curated, never posts text-only)</span>
+              <span>📑 <strong>Excel + AI Caption</strong> (Images from Drive, AI writes captions)</span>
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
+              <input type="radio" name="libPageSourceMode" value="excel_direct" onchange="updatePageContentSourceMode(this.value)">
+              <span>📄 <strong>Direct Excel + Drive (No AI)</strong> (Images from Drive, Captions from Excel — zero AI)</span>
             </label>
             <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px;">
               <input type="radio" name="libPageSourceMode" value="hybrid" onchange="updatePageContentSourceMode(this.value)">
@@ -8348,7 +8358,8 @@ async function generateDashboardHtml(
             </label>
             <select id="psmContentSourceMode" name="psmContentSourceMode" class="form-control" style="background: #111827; border: 1px solid var(--card-border); color: #f9fafb; font-size: 12px; padding: 8px 10px; border-radius: 6px; width: 100%;" onchange="markFormModified();">
               <option value="full_ai">🤖 Full AI (Default - Autonomous Topic Research & AI Image)</option>
-              <option value="excel_library">📁 Excel + Image Library (Curated Sheet & Google Drive / Uploaded Photos)</option>
+              <option value="excel_library">📁 Excel + AI Caption (Images from Drive / Uploads, AI writes captions)</option>
+              <option value="excel_direct">📄 Direct Excel + Drive (Images from Drive, Captions from Excel — No AI)</option>
               <option value="hybrid">⚡ Hybrid Mode (Library First, Autonomous AI Fallback)</option>
             </select>
             <small style="color: var(--text-muted); font-size: 11px; display: block; margin-top: 4px;">

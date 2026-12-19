@@ -266,6 +266,8 @@ export interface GenerationPipelineOptions {
   libraryItem?: {
     id?: string;
     contentIdea: string;
+    caption?: string | null;
+    customFields?: Record<string, any>;
     category?: string | null;
     imageIdea?: string | null;
     imagePrompt?: string | null;
@@ -669,6 +671,122 @@ export async function runGenerationPipeline(
     profileNameLower.includes("horror") || customNicheLower.includes("horror");
   const isFactual =
     profile?.type === "factual" || profile?.type === "true_story" || isScience;
+
+  const isExcelDirect =
+    (page as any).content_source_mode === "excel_direct" ||
+    (page.overrides as any)?.content_source_mode === "excel_direct";
+
+  if (isExcelDirect) {
+    if (!options.libraryImageBuffer) {
+      throw new Error(
+        "excel_direct mode requires a matched image asset from Drive/Storage. Text-only posting is strictly blocked."
+      );
+    }
+
+    const directCaption = String(
+      options.libraryItem?.caption ||
+        options.libraryItem?.customFields?.caption ||
+        options.libraryItem?.contentIdea ||
+        ""
+    ).trim();
+
+    if (!directCaption) {
+      throw new Error(
+        "excel_direct mode requires a Caption (or Content Idea) in the Excel sheet."
+      );
+    }
+
+    const dataUri = `data:image/jpeg;base64,${options.libraryImageBuffer.toString("base64")}`;
+    const hashtags = directCaption.match(/#[A-Za-z0-9_]+/g) || [];
+    const topicTitle =
+      options.libraryItem?.contentIdea ||
+      userTopic ||
+      directCaption.split(/\r?\n/)[0]?.slice(0, 100) ||
+      "Curated Excel Post";
+
+    const directStages: PipelineStageResult[] = [
+      {
+        stage: "research",
+        name: "Excel Sheet Row Load",
+        status: "completed",
+        durationMs: 0,
+        provider: "Excel Sheet",
+        model: "direct-excel-row",
+      },
+      {
+        stage: "write_caption",
+        name: "Direct Excel Caption",
+        status: "completed",
+        durationMs: 0,
+        provider: "Excel Sheet",
+        model: "direct-caption-no-ai",
+      },
+      {
+        stage: "qa_safety",
+        name: "Direct Pass-Through QA",
+        status: "passed",
+        durationMs: 0,
+        provider: "direct-bypass",
+        model: "zero-ai-mode",
+      },
+      {
+        stage: "image_generate",
+        name: "Google Drive Image Fetch",
+        status: "completed",
+        durationMs: 0,
+        provider: "Content Library Asset",
+        model: "drive-direct-image",
+      },
+    ];
+
+    const nowIso = new Date().toISOString();
+    const directWordCount = countWords(directCaption);
+    return {
+      success: true,
+      testedAt: nowIso,
+      simulatedAt: nowIso,
+      pageName: page.name,
+      baseProfile: profile?.name || "Direct Excel + Drive",
+      publishingMode: page.publishing_mode || "auto",
+      stages: directStages,
+      attempts: [],
+      effectivePrompt: "(Direct Excel + Drive mode: AI prompt bypassed)",
+      structureRules: {
+        minWords: 1,
+        targetWords: directWordCount,
+        maxWords: Math.max(1000, directWordCount),
+        maxSentencesPerParagraph: 10,
+        passThreshold: 80,
+      },
+      topic: {
+        title: topicTitle,
+        category: options.libraryItem?.category || "Curated",
+      },
+      caption: directCaption,
+      imagePrompt: options.libraryItem?.imageIdea || "",
+      wordCount: directWordCount,
+      qaScore: 100,
+      keySceneExtracted: options.libraryItem?.imageIdea || "",
+      imageDimensions: "Original Drive Asset",
+      headlinePanel: {
+        enabled: false,
+        headlineText: topicTitle,
+        backgroundColor: "#000000",
+      },
+      headlineSegments: [],
+      researchSources: [],
+      claimVerification: [],
+      thumbnailUrl: dataUri,
+      compositeImageUrl: dataUri,
+      rawImageBuffer: options.libraryImageBuffer,
+      compositeJpegBuffer: options.libraryImageBuffer,
+      tokensUsed: 0,
+      estimatedCost: "$0.0000",
+      latencyMs: Date.now() - startTime,
+      needs_review: false,
+      requires_human_review: false,
+    };
+  }
 
   const isExcelLibrary =
     Boolean(options.libraryItem) ||

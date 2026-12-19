@@ -1,4 +1,4 @@
-export type ContentSourceMode = 'full_ai' | 'excel_library' | 'hybrid';
+export type ContentSourceMode = 'full_ai' | 'excel_library' | 'excel_direct' | 'hybrid';
 
 export type LibrarySourceType = 'excel' | 'csv' | 'sheets';
 
@@ -149,6 +149,7 @@ export interface ParsedSheetRow {
   plannedSlot?: string;
   category?: string;
   contentIdea: string;
+  caption?: string;
   imageIdea?: string;
   imagePrompt?: string;
   imageFileName?: string;

@@ -28,6 +28,10 @@ const COLUMN_RULES: ColumnMappingRule[] = [
     patterns: [/^(content\s*idea|idea|story|story\s*idea|topic\s*idea|headline\s*seed|title|concept|summary)$/i],
   },
   {
+    field: 'caption',
+    patterns: [/^(caption|post\s*caption|full\s*caption|message|post\s*text|body|copy|description)$/i],
+  },
+  {
     field: 'imageIdea',
     patterns: [/^(image\s*idea|visual\s*idea|scene\s*description|visual\s*concept|scene)$/i],
   },
@@ -197,9 +201,9 @@ export function parseSheetBuffer(
     headerMapping[h] = matched;
   }
 
-  // Verify at least contentIdea is mapped
+  // Verify at least contentIdea or caption is mapped
   const mappedFields = Object.values(headerMapping);
-  if (!mappedFields.includes('contentIdea')) {
+  if (!mappedFields.includes('contentIdea') && !mappedFields.includes('caption')) {
     // If no explicit content idea header matched, fallback to first long string column or idea
     const fallbackHeader = rawHeaders.find((h) => /idea|content|title|text|desc/i.test(h)) || rawHeaders[0];
     if (fallbackHeader) {
@@ -217,6 +221,7 @@ export function parseSheetBuffer(
     let plannedSlot: string | undefined;
     let category: string | undefined;
     let contentIdea = '';
+    let caption: string | undefined;
     let imageIdea: string | undefined;
     let imagePrompt: string | undefined;
     let imageFileName: string | undefined;
@@ -250,6 +255,9 @@ export function parseSheetBuffer(
         case 'contentIdea':
           if (strVal) contentIdea = strVal;
           break;
+        case 'caption':
+          if (strVal) caption = strVal;
+          break;
         case 'imageIdea':
           if (strVal) imageIdea = strVal;
           break;
@@ -279,6 +287,11 @@ export function parseSheetBuffer(
       }
     }
 
+    if (!contentIdea && caption) {
+      const firstLine = caption.split(/\r?\n/).map((l) => l.trim()).find(Boolean) || caption;
+      contentIdea = firstLine.length > 120 ? `${firstLine.slice(0, 117)}...` : firstLine;
+    }
+
     if (!contentIdea) {
       warnings.push(`Row ${rowIndex}: Skipped because Content Idea is empty.`);
       return;
@@ -291,6 +304,7 @@ export function parseSheetBuffer(
       plannedSlot,
       category,
       contentIdea,
+      caption,
       imageIdea,
       imagePrompt,
       imageFileName,

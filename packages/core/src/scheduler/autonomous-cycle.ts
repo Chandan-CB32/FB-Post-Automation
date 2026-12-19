@@ -276,7 +276,7 @@ export async function runAutonomousCycle(
               if (matchingKey && matchingKey.key_encrypted) {
                 try {
                   decryptedKey = decrypt(matchingKey.key_encrypted);
-                } catch (_) {}
+                } catch (_) { }
               }
               return {
                 id: p.id,
@@ -297,7 +297,7 @@ export async function runAutonomousCycle(
 
         // Run Daily Content Research once per day or when topic queue is below target count (FULL AI mode only)
         const pageMode = page.content_source_mode || page.overrides?.content_source_mode || 'full_ai';
-        if (pageMode !== 'excel_library') {
+        if (pageMode !== 'excel_library' && pageMode !== 'excel_direct') {
           try {
             await runDailyContentResearch({
               page,
@@ -363,7 +363,7 @@ export async function runAutonomousCycle(
           // Pop next pending researched topic from queue ONLY if in full_ai mode
           let chosenQueueItem: any = null;
           let queueItemId: string | null = null;
-          if (pageMode !== 'excel_library') {
+          if (pageMode !== 'excel_library' && pageMode !== 'excel_direct') {
             try {
               const { data: qRows } = await supabase
                 .from('topic_queue_items')
@@ -419,7 +419,7 @@ export async function runAutonomousCycle(
           const contentSourceMode =
             page.content_source_mode || page.overrides?.content_source_mode || 'full_ai';
 
-          if (contentSourceMode === 'excel_library' || contentSourceMode === 'hybrid') {
+          if (contentSourceMode === 'excel_library' || contentSourceMode === 'excel_direct' || contentSourceMode === 'hybrid') {
             try {
               let { data: libItems } = await supabase
                 .from('library_items')
@@ -483,7 +483,7 @@ export async function runAutonomousCycle(
               console.warn('[Autonomous Worker] Library query error:', libQueryErr?.message);
             }
 
-            if (contentSourceMode === 'excel_library' && (!chosenLibraryItem || !libraryImageBuf)) {
+            if ((contentSourceMode === 'excel_library' || contentSourceMode === 'excel_direct') && (!chosenLibraryItem || !libraryImageBuf)) {
               if (chosenLibraryItem) {
                 try {
                   await supabase
@@ -494,7 +494,7 @@ export async function runAutonomousCycle(
                       updated_at: new Date().toISOString(),
                     })
                     .eq('id', chosenLibraryItem.id);
-                } catch {}
+                } catch { }
               }
               console.warn(
                 `[Autonomous Worker] Page '${page.name}' in excel_library mode has no valid matched library image. Refusing text-only posting.`
@@ -530,6 +530,8 @@ export async function runAutonomousCycle(
               ? {
                   id: chosenLibraryItem.id,
                   contentIdea: chosenLibraryItem.content_idea,
+                  caption: chosenLibraryItem.custom_fields?.caption || chosenLibraryItem.caption || undefined,
+                  customFields: chosenLibraryItem.custom_fields || {},
                   category: chosenLibraryItem.category,
                   imageIdea: chosenLibraryItem.image_idea,
                   imagePrompt: chosenLibraryItem.image_prompt,
@@ -605,12 +607,12 @@ export async function runAutonomousCycle(
                   try {
                     const parts = dataUri.split(',');
                     photoBuffer = Buffer.from(parts[1], 'base64');
-                  } catch (_) {}
+                  } catch (_) { }
                 }
               }
 
               // Verify photoBuffer entropy: only for full AI generated images, never discard user curated Drive photos
-              if (contentSourceMode !== 'excel_library' && photoBuffer && photoBuffer.length > 500) {
+              if (contentSourceMode !== 'excel_library' && contentSourceMode !== 'excel_direct' && photoBuffer && photoBuffer.length > 500) {
                 try {
                   const sharpMod = (await import('sharp')).default;
                   const meta = await sharpMod(photoBuffer).metadata();
@@ -631,9 +633,9 @@ export async function runAutonomousCycle(
 
               const photoInput: PhotoInput | undefined = photoBuffer
                 ? {
-                    buffer: photoBuffer,
-                    filename: 'composed_card.jpg',
-                  }
+                  buffer: photoBuffer,
+                  filename: 'composed_card.jpg',
+                }
                 : undefined;
 
               // RULE D.6: If composed card is missing, NEVER publish uncomposed or text-only to Facebook! Route to Review Inbox.
@@ -840,7 +842,7 @@ export async function runAutonomousCycle(
                 post_id: insertedPost.id,
                 created_at: new Date().toISOString(),
               });
-            } catch (_) {}
+            } catch (_) { }
 
             // Record in audit log
             try {
@@ -857,14 +859,14 @@ export async function runAutonomousCycle(
                 },
                 created_at: new Date().toISOString(),
               });
-            } catch (_) {}
+            } catch (_) { }
 
             // Record provider daily quota usage dynamically based on providers actually used
             try {
               const todayStr = new Date().toISOString().slice(0, 10);
               const textProvId = (pipelineResult as any).usedTextProviderId || '11111111-1111-1111-1111-111111111101';
               const imgProvId = (pipelineResult as any).usedImageProviderId;
-              const isExcelLib = contentSourceMode === 'excel_library' || (page as any).content_source_mode === 'excel_library';
+              const isExcelLib = contentSourceMode === 'excel_library' || contentSourceMode === 'excel_direct' || (page as any).content_source_mode === 'excel_library' || (page as any).content_source_mode === 'excel_direct';
 
               // Text generation provider
               const { data: textData } = await supabase
@@ -916,7 +918,7 @@ export async function runAutonomousCycle(
                   });
                 }
               }
-            } catch (_) {}
+            } catch (_) { }
 
             generatedPosts.push({
               postId: insertedPost.id,

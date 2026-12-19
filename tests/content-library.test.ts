@@ -445,4 +445,42 @@ describe('Excel + Image Library Mode Test Suite (ANTIGRAVITY PRD)', () => {
     expect(resA.caption).toContain('Bioluminescent');
     expect(resB.caption).not.toContain('Bioluminescent');
   });
+
+  // --------------------------------------------------------------------------
+  // Scenario 13: Direct Excel + Drive Mode (No AI Generation)
+  // --------------------------------------------------------------------------
+  it('Scenario 13: excel_direct parses Caption column and bypasses all AI generation using exact Excel caption and Drive buffer', async () => {
+    const csvData = [
+      'ID,Caption,Image File Name',
+      'DIR-1,"Look at the rings of Saturn shining in the dark.\n\n#Saturn #Space",saturn_rings.jpg',
+    ].join('\n');
+
+    const parsed = parseSheetBuffer(Buffer.from(csvData, 'utf-8'), 'direct.csv');
+    expect(parsed.validRows.length).toBe(1);
+    expect(parsed.validRows[0].caption).toContain('Look at the rings of Saturn');
+    expect(parsed.validRows[0].contentIdea).toContain('Look at the rings of Saturn');
+    expect(parsed.validRows[0].imageFileName).toBe('saturn_rings.jpg');
+
+    const rawDriveImg = Buffer.from('EXACT_DRIVE_IMAGE_BYTES');
+    const result = await runGenerationPipeline({
+      page: {
+        id: 'page-direct',
+        name: 'Direct Excel Page',
+        content_source_mode: 'excel_direct',
+      } as any,
+      libraryItem: {
+        contentIdea: parsed.validRows[0].contentIdea,
+        caption: parsed.validRows[0].caption,
+        customFields: { caption: parsed.validRows[0].caption },
+      },
+      libraryImageBuffer: rawDriveImg,
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.caption).toBe(parsed.validRows[0].caption);
+    expect(result.rawImageBuffer).toEqual(rawDriveImg);
+    expect(result.compositeJpegBuffer).toEqual(rawDriveImg);
+    expect(result.qaScore).toBe(100);
+    expect(result.stages.every((s) => s.provider !== 'simulated-ai-writer')).toBe(true);
+  });
 });

@@ -6088,13 +6088,18 @@
       // Update readiness alert
       const readinessEl = document.getElementById('libReadinessAlert');
       if (readinessEl) {
-        if (mode === 'excel_library') {
+        if (mode === 'excel_library' || mode === 'excel_direct') {
           const activeRows = (data.items || []).filter(function (it) { return it.status !== 'skipped'; });
           const missing = activeRows.filter(function (it) { return !it.matched_asset_id; });
           if (missing.length > 0) {
             readinessEl.innerHTML = '<span style="color: #f87171; font-weight: 600;">⚠️ Blocked: ' + missing.length + ' active row(s) lack an image. Excel Library requires an image for every row.</span>';
           } else if (activeRows.length > 0) {
-            readinessEl.innerHTML = '<span style="color: #34d399; font-weight: 600;">✅ Ready: All ' + activeRows.length + ' active row(s) have paired images.</span>';
+            if (mode === 'excel_direct') {
+              const withCaption = activeRows.filter(function (it) { return Boolean((it.custom_fields && it.custom_fields.caption) || it.caption); }).length;
+              readinessEl.innerHTML = '<span style="color: #34d399; font-weight: 600;">✅ Direct Excel + Drive Ready: All ' + activeRows.length + ' active row(s) have paired images (' + withCaption + '/' + activeRows.length + ' with Excel Caption, zero AI needed).</span>';
+            } else {
+              readinessEl.innerHTML = '<span style="color: #34d399; font-weight: 600;">✅ Ready: All ' + activeRows.length + ' active row(s) have paired images.</span>';
+            }
           } else {
             readinessEl.innerHTML = '<span style="color: #94a3b8;">No active rows in library.</span>';
           }
@@ -6189,9 +6194,11 @@
           '</div>';
       }
 
+      const itemCaption = (item.custom_fields && item.custom_fields.caption) || item.caption || '';
       return '<tr>' +
         '<td style="padding: 10px 12px; font-weight: 700; color: var(--text-muted);">' + item.row_index + '</td>' +
         '<td style="padding: 10px 12px;"><div style="font-weight: 600; color: #f3f4f6; max-width: 280px;">' + escapeHtml(item.content_idea) + '</div>' +
+        (itemCaption ? '<div style="font-size: 11px; color: #34d399; margin-top: 2px;">📝 Caption: ' + escapeHtml(itemCaption.slice(0, 60)) + (itemCaption.length > 60 ? '...' : '') + '</div>' : '') +
         (item.image_idea ? '<div style="font-size: 11px; color: #38bdf8; margin-top: 2px;">Photo: ' + escapeHtml(item.image_idea.slice(0, 50)) + '...</div>' : '') +
         (item.teaser_seed ? '<div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Hook: ' + escapeHtml(item.teaser_seed.slice(0, 50)) + '...</div>' : '') + '</td>' +
         '<td style="padding: 10px 12px;"><span class="badge" style="background: #1e293b; color: #94a3b8;">' + escapeHtml(item.category || 'General') + '</span></td>' +
